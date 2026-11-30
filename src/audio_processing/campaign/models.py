@@ -4,25 +4,15 @@ from typing import Literal
 
 
 
-DeviceType = Literal[
-    "audiomoth",
-    "sonometer",
-    "cesva",
-    "sv307",
-    "larson_814",
-    "larson_824",
-    "bruel_kjaer",
-    "unknown"
-]
-
-
+LegacyReaderFormat = Literal["audiomoth","sonometer","cesva","sv307","larson_814","larson_824","bruel_kjaer","unknown"]
+    
 @dataclass
 class MeasurementSource:
     name: str
     source_id: str
     campaign_name: str
     root_path: Path
-    device_type: DeviceType
+    device_type: LegacyReaderFormat
     raw_data_path: Path
     output_path: Path
     needs_spl: bool

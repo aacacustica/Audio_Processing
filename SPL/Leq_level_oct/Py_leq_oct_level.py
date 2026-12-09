@@ -13,9 +13,11 @@ import configparser
 from tqdm import tqdm
 import logging
 
+import json
+
 from utils import *
 from PyOctaveBand_reduced import *
-
+from datetime import timezone
 
 
 logging.basicConfig(
@@ -117,6 +119,21 @@ def parse_arguments():
     return parser.parse_args()
 
 
+def save_processing_config(output_path, config_data):
+    """
+    Guarda la configuración utilizada durante el procesamiento
+    en un fichero JSON.
+    """
+    with open(output_path, 'w', encoding='utf-8') as f:
+        json.dump(
+            config_data,
+            f,
+            indent=4,
+            ensure_ascii=False
+        )
+
+    logging.info(f"Processing configuration saved to {output_path}")
+
 
 
 # -----------------------
@@ -131,6 +148,7 @@ def main():
     args = parse_arguments()
     base_path = args.path
     calibration_constants = read_calibration_constants('calibration_constants.ini')
+    calibration_ini = os.path.abspath('calibration_constants.ini')
     
     base_col_names = ['LA', 'LC', 'LZ', 'LC-LA', 'LAmax', 'LAmin']
     
@@ -141,6 +159,9 @@ def main():
     audiomoth_folders = list(find_audiomoth_folders(base_path))
     # for subfolder in tqdm(audiomoth_folders[:1], desc='Processing folders'):
     for subfolder in tqdm(audiomoth_folders, desc='Processing folders'):
+        file_processing_info = []
+        processing_errors = []
+
         logging.info(f"Processing audio files in: {subfolder}...")
         audio_path = os.path.join(subfolder, "AUDIOMOTH")
         if not os.path.exists(audio_path):
@@ -186,18 +207,67 @@ def main():
         
         logging.info("")
         for audio_file in tqdm(valid_audio_files, desc='Processing audio files'):
+            file_info = None
             try:
                 logging.info(f"Processing file: {audio_file}...")
                 filepath = os.path.join(audio_path, audio_file)
                 metadata = audio_metadata.load(filepath)
                 device_id = get_device_id(metadata)
-                # C = calibration_constants.get(device_id, -10.16)
-                C = calibration_constants.get(device_id, 0)
-                calculator = LeqLevelOctave(fs_filterbanks, C, int(fs_filterbanks))
+
+                # Comprobar si existe un factor de calibración para el dispositivo
+                calibration_found = device_id in calibration_constants
+
+                device_id = get_device_id(metadata)
+
+                if device_id in calibration_constants:
+                    C = calibration_constants[device_id]
+                    calibration_source = "calibration_constants.ini"
+                else:
+                    C = 0
+                    calibration_source = "default_value"
+
+                logging.info(
+                    f"Calibration used for {audio_file}: "
+                    f"Device={device_id}, C={C} dB"
+                )
+
+                file_info = {
+                "filename": audio_file,
+                "device_id": device_id,
+                "calibration_constant_C_dB": float(C),
+                "calibration_source": calibration_source,
+                "sample_rate_hz": int(metadata.streaminfo.sample_rate),
+                "processing_status": "started"
+}
+
+                calculator = LeqLevelOctave(
+                    fs_filterbanks,
+                    C,
+                    int(fs_filterbanks)
+                )
+
+                # Registrar la información del archivo
+                file_info = {
+                    "filename": audio_file,
+                    "device_id": device_id,
+                    "calibration_constant_C_dB": float(C),
+                    "calibration_source": (
+                        "calibration_constants.ini"
+                        if calibration_found
+                        else "default_value"
+                    ),
+                    "sample_rate_hz": int(metadata.streaminfo.sample_rate),
+                    "processing_status": "started"
+                }
                 logging.info(f"Processing file: {audio_file} with calibration constant: {C} and sample rate: {fs_filterbanks} Hz")
                 
                 audio_data, _ = sf.read(filepath)
                 db_levels, current_third_oct_labels = calculator.calculate_spl_levels(audio_data)
+
+                file_info["processing_status"] = "success"
+                file_info["number_of_windows"] = int(db_levels.shape[0])
+
+                file_processing_info.append(file_info)
                 
 
                 if third_oct_labels is None:
@@ -225,8 +295,19 @@ def main():
                 for row, timestamp in zip(db_levels, timestamps):
 
                     all_data_subfolder.append(list(row) + [audio_file, timestamp.strftime('%Y-%m-%d %H:%M:%S')])
+
             except Exception as e:
                 logging.warning(f"Error processing file: {audio_file}, {e}")
+
+                processing_errors.append({
+                    "filename": audio_file,
+                    "error": str(e)
+                })
+
+                if 'file_info' in locals() and file_info.get("filename") == audio_file:
+                    file_info["processing_status"] = "error"
+                    file_info["error"] = str(e)
+                    file_processing_info.append(file_info)   
         
 
 
@@ -259,7 +340,60 @@ def main():
             
             df.to_csv(output_path, index=False)
             logging.info(f"Output saved to {output_path}")
-        
+
+            # --------------------------------
+            # SAVE PROCESSING CONFIGURATION
+            # --------------------------------
+
+            config_filename = f'leq_oct_{subfolder_name}_{stable_version}_config.json'
+            config_path = os.path.join(output_folder, config_filename)
+
+            window_size = int(fs_filterbanks)
+            fast_samples = int(window_size / 8)
+
+            processing_config = {
+
+                # GENERAL INFORMATION
+                "processing_information": {
+                    "input_folder": os.path.abspath(subfolder),                    
+                },
+
+
+                # AUDIO PROCESSING PARAMETERS
+                "audio_processing": {
+                    "sample_rate_used_hz": float(fs_filterbanks),
+                    "sample_rates_found_hz": sorted(
+                        list(set(int(fs) for fs in sample_rates))
+                    ),
+                    "sample_rate_calculation": "Median of valid audio file sample rates",
+                    "window_size_samples": window_size,
+                    "window_duration_seconds": window_size / fs_filterbanks,
+                    "fast_window_size_samples": fast_samples,
+                    "fast_window_duration_seconds": fast_samples / fs_filterbanks,
+                    "weighting_filters": ["A", "C", "Z"],
+                    "spl_reference_pressure_pa": 0.000002
+                },
+
+                # INPUT FILES AND DEVICE CALIBRATION
+                "input_files": file_processing_info,
+
+                # PROCESSING ERRORS
+                "processing_errors": processing_errors,
+
+                # SUMMARY
+                "summary": {
+                    "number_of_audio_files_found": len(audio_files),
+                    "number_of_valid_audio_files": len(valid_audio_files),
+                    "number_of_files_processed": sum(
+                        1 for f in file_processing_info
+                        if f["processing_status"] == "success"
+                    ),
+                    "number_of_processing_errors": len(processing_errors),
+
+                }
+            }
+
+            save_processing_config(config_path, processing_config)
         
         else:
             logging.warning(f"No data to save for folder {subfolder}")

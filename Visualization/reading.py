@@ -5,6 +5,41 @@ from utils import change_date_and_time
 
 
 
+def get_data_lx(file_path: str, logger, new_date=None,new_time=None,new_threshold_date=None,new_threshold_time=None):
+
+    with pd.ExcelFile(file_path) as xls:
+        
+        if 'Historia del tiempo' in xls.sheet_names: sheet = 'Historia del tiempo'
+        elif 'Time History' in xls.sheet_names: sheet='Time History'
+        else: raise ValueError(f"No se encontró una hoja LxT en {file_path}")
+
+        df = pd.read_excel(xls,sheet_name=sheet)
+
+    df = df.rename(columns={
+        'Registro #': 'Record #',
+        'Tipo de registro': 'Record Type',
+        'Fecha': 'Date',
+        'Hora': 'Time',
+        'marcadores': 'Markers'
+    })
+
+    df.columns = [c.replace(',','.') if str(c).startswith('1/3 LZ eq') else c for c in df.columns]
+
+    required = {'Date','LAeq','LAFmax','LAFmin'}
+    missing = required - set(df.columns)
+
+    if missing: raise ValueError(f"Faltan columnas en {file_path}: {missing}")
+
+    df['datetime']  = pd.to_datetime(df['Date'])
+
+    logger.info(f"LxT: {file_path} -> {sheet},{len(df)} filas")
+
+    df  = change_date_and_time(df,new_date,new_time,new_threshold_date,new_threshold_time,logger)
+
+    if df is None: raise ValueError(f"Error ajustando datetime de {file_path}")
+
+    return df
+
 def get_data_bilbo(file_path: str, logger, new_date=None, new_time=None, new_threshold_date=None, new_threshold_time=None):
     try:
         df = pd.read_csv(file_path)

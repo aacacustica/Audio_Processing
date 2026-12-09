@@ -149,10 +149,9 @@ cesva_dict = {'LAEQ_COLUMN': 'LA1s',
               'LAMIN_COLUMN': 'LAFmin1s'}
 
 
-sv307_dict = {'LAEQ_COLUMN': 'LAeq (Ch1, P1) [dB]',
-              'LAMAX_COLUMN': 'LAFmax (Ch1, P1) [dB]',
-              'LAMIN_COLUMN': 'LAFmin (Ch1, P1) [dB]'} 
-
+sv307_dict = {'LAEQ_COLUMN': 'LAeq',
+              'LAMAX_COLUMN': 'LAFmax',
+              'LAMIN_COLUMN': 'LAFmin'}
 
 sonometer_bilbo_dict = {'LAEQ_COLUMN': 'Value'}
 

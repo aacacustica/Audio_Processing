@@ -138,7 +138,8 @@ def get_data_824(file_path: str,logger, new_date=None, new_time=None, new_thresh
 def read_SV307(file_path: str, logger):
     df = None  
     read_attempts = [
-        {"header": 3, "sep": ";", "label": "header 19"},
+        {"header": 18, "sep": ";", "label": "header 18 with semicolon"},
+        {"header": 3,  "sep": ";", "label": "header 3"},
         {"header": 14, "sep": ";", "label": "header 14"},
         {"header": 13, "sep": None, "label": "header 13 without ';'"},
         {"header": 18, "sep": None, "label": "header 18"},
@@ -222,20 +223,25 @@ def read_SV307(file_path: str, logger):
     try:
         logger.info(f"Trying to change '{datetime_col}' column to 'datetime' column")
 
-        parsed_datetime = pd.to_datetime(df[datetime_col],format="%d/%m/%Y %H:%M:%S",errors='coerce')
+        raw_datetime = df[datetime_col].astype(str).str.strip()
+
+        parsed_datetime = pd.to_datetime(raw_datetime,format="%Y-%m-%d %H:%M:%S",errors='coerce')
+        missing_mask = parsed_datetime.isna()
+
+        parsed_datetime.loc[missing_mask] = pd.to_datetime(raw_datetime.loc[missing_mask],format="%d/%m/%Y %H:%M:%S",errors='coerce')
         invalid_dates = int(parsed_datetime.isna().sum())
 
         if invalid_dates > 0: logger.warning(f"Dropping {invalid_dates} rows with invalid datetime")
 
-        valid_mask = parsed_datetime.notna()
+        valid_maks = parsed_datetime.notna()
+        df = df.loc[valid_maks].copy()
+        df['datetime'] = parsed_datetime.loc[valid_maks]
 
-        df = df.loc[valid_mask].copy()
+        if df.empty: raise ValueError(f"No valid datetime records in {file_path}")
 
-        df['datetime'] = (parsed_datetime.loc[valid_mask])
-
-        logger.info(f"Converted '{datetime_col}' column to datetime.")
+        logger.info(f"Converted '{datetime_col}' column to datetime")
         logger.info(f"SV307 datetime range: {df['datetime'].min()} -> {df['datetime'].max()}")
-
+            
     except Exception as e:
         logger.error(f"Error converting SV307 datetime: {e}")
         return None
@@ -248,7 +254,7 @@ def read_SV307(file_path: str, logger):
         acoustic_columns = ['LA', 'LAmax', 'LAmin','LAeq', 'LAFmax', 'LAFmin','LAFeq', 'LC-LA', 'Value', '']
 
         for col in acoustic_columns:
-            if col in acoustic_columns:
+            if col in df.columns:
                 df[col] = pd.to_numeric(df[col].astype(str).str.replace(',','.',regex=False),errors='coerce')
 
     except Exception as e:
@@ -257,64 +263,28 @@ def read_SV307(file_path: str, logger):
     return df
 
 
-def get_data_SV307(file_path: str,logger, new_date=None, new_time=None, new_threshold_date=None, new_threshold_time=None):
-    logger.info("Testing how many SV307 files are in the folder")
-    # testing if there are more than 1 csv file in the folder
-    folder_path = file_path.split('\\')[:-1]
-    # joining the elements
-    folder_path = '/'.join(folder_path)
-    logger.info(f"Folder path: {folder_path}")
-    # counting how many csv files are in the folder:
-    csv_files = [f for f in os.listdir(folder_path) if f.endswith('.csv')]
-    logger.info(f"Number of csv files in the folder: {len(csv_files)}")
-    
-    if len(csv_files) > 1:
-        logger.info("Concatenating all the csv files in the folder and ordering them by date")
-        df_all = []
-        for file in csv_files:
-            file_path = os.path.join(folder_path, file)
-            try:
-                df = read_SV307(file_path, logger)
-                logger.info(f"Reading file: {file_path}")
-            except Exception as e:
-                filename = file_path.split('\\')[-1]
-                logger.error(f"Error reading file: {filename}")
-                logger.error(f"Error: {e}")
-                continue
+def get_data_SV307(file_path: str,logger, new_date=None,new_time=None,new_threshold_date=None,new_threshold_time=None):
 
-            df_all.append(df)
+    df = read_SV307(file_path,logger)
 
-        df = pd.concat(df_all)
-        # order it by datetime
-        df = df.sort_values(by='datetime')
-        # remove column name Unnamed:
-        df = df.loc[:, ~df.columns.str.contains('^Unnamed')]
+    if df is None or df.empty: raise ValueError(f"No valid SV307 records  in {file_path}")
 
-    else:
-        # read the only csv file in the folder
-        try:
-            logger.info("Trying to read with the read_SV307 function the single file")
-            df = read_SV307(file_path, logger)
-        except Exception as e:
-            logger.error(f"Error reading file: {file_path}")
-            logger.error(f"Error: {e}")
-            return None
-        
-    try:    
-        df = change_date_and_time(df, new_date, new_time, new_threshold_date, new_threshold_time, logger)
-        logger.info("Changing date and time")
-    
-    except Exception as e:
-        logger.error(f"Error: {e}")
-        return None
-    
-    
-    df.rename(columns={'LAeq (Ch1, P1) [dB]': 'LAeq',
-                       'LAFmax (Ch1, P1) [dB]': 'LAFmax',
-                       'LAFmin (Ch1, P1) [dB]': 'LAFmin'}, inplace=True)
-    
-    # df = df[['datetime','LAeq','LAFmax','LAFmin']]
+
+    required = {'datetime', 'LAeq', 'LAFmax', 'LAFmin'}
+    missing = required - set(df.columns)
+
+    if missing: raise ValueError(f"Missing SV307 columns in {file_path}: {missing}")
+
+    # Eliminar columnas sin nombre
+    df = df.loc[:, ~df.columns.str.startswith('Unnamed:')]
+
+    # Aplicar ajustes temporales
+    df = change_date_and_time(df,new_date,new_time,new_threshold_date,new_threshold_time,logger)
+
+    if df is None: raise ValueError(f"Error adjusting datetime in {file_path}")
+
     logger.info(f"Final length of the file: {len(df)}")
+
     return df
 
 

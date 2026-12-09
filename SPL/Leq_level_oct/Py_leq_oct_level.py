@@ -249,6 +249,7 @@ def main():
                 # Registrar la información del archivo
                 file_info = {
                     "filename": audio_file,
+                    "input_folder": os.path.abspath(subfolder),
                     "device_id": device_id,
                     "calibration_constant_C_dB": float(C),
                     "calibration_source": (
@@ -353,29 +354,9 @@ def main():
 
             processing_config = {
 
-                # GENERAL INFORMATION
-                "processing_information": {
-                    "input_folder": os.path.abspath(subfolder),                    
-                },
-
-
-                # AUDIO PROCESSING PARAMETERS
-                "audio_processing": {
-                    "sample_rate_used_hz": float(fs_filterbanks),
-                    "sample_rates_found_hz": sorted(
-                        list(set(int(fs) for fs in sample_rates))
-                    ),
-                    "sample_rate_calculation": "Median of valid audio file sample rates",
-                    "window_size_samples": window_size,
-                    "window_duration_seconds": window_size / fs_filterbanks,
-                    "fast_window_size_samples": fast_samples,
-                    "fast_window_duration_seconds": fast_samples / fs_filterbanks,
-                    "weighting_filters": ["A", "C", "Z"],
-                    "spl_reference_pressure_pa": 0.000002
-                },
-
+                
                 # INPUT FILES AND DEVICE CALIBRATION
-                "input_files": file_processing_info,
+                "processing_info": file_processing_info,
 
                 # PROCESSING ERRORS
                 "processing_errors": processing_errors,

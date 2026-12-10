@@ -215,7 +215,10 @@ def process_all_folders(input_folder,filter_point, folders, PERIODO_AGREGACION, 
             if TENERIFE_TIMEZONE: 
                 timezone_offset = pd.Timedelta(hours=1)
                 df['datetime']                      = pd.to_datetime(df['datetime'],errors = 'coerce') - timezone_offset
-                prediction_csv_file['date']         = (pd.to_datetime(prediction_csv_file['date'],errors = 'coerce') - timezone_offset)
+                logger.info(f"SPL: Tenerife timezone applied (-1 hour)")
+                if prediction_csv_file is not None: 
+                    prediction_csv_file['date']         = (pd.to_datetime(prediction_csv_file['date'],errors = 'coerce') - timezone_offset)
+                    logger.info(f"PRED: Tenerife timezone applied (-1 hour)")
 
 
             if df is not None:

@@ -14,7 +14,7 @@ REMOVE_END_TIME = 900
 PERIODO_AGREGACION = 900
  
 # TENERIFE TIME ZONE (-1 HOUR)
-TENERIFE_TIMEZONE = True
+TENERIFE_TIMEZONE = False
  
 # TIME PLOT dB limits
 DB_UPPER_LIMIT = 105
@@ -81,9 +81,9 @@ SHOW_OCA = True
  
 #############
 OCA_RESIDENTIAL = {
-    'ld_limit': 75,
-    'le_limit': 75,
-    'ln_limit': 65,
+    'ld_limit': 60,
+    'le_limit': 60,
+    'ln_limit': 50,
 }
  
 OCA_LEISURE = {

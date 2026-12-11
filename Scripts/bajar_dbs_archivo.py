@@ -6,6 +6,8 @@ Crea copias separadas conservando los nombres originales.
 import argparse
 import math
 import logging
+import csv
+import re
 
 from pathlib import Path
 from openpyxl import load_workbook
@@ -38,6 +40,28 @@ def is_valid_datetime(value):
 
     return False
 
+
+def detect_csv_type(file_path):
+
+    with open(file_path,mode='r',encoding="utf-8-sig",errors='surrogateescape',newline='') as input_file:
+
+        first_line = input_file.readline()
+        headers = next(csv.reader([first_line]),[])
+
+        headers = {header.strip() for header in headers}
+
+        raspberry_columns = {"LA","LC","LZ","LAmax","LAmin","Timestamp","Filename","Unixtimestamp","id_micro"}
+
+        if raspberry_columns.issubset(headers): return "raspberrry"
+
+        input_file.seek(0)
+
+        for line in input_file:
+
+            if line.strip().upper() == "TIME HISTORY": return "sv307"
+
+    raise ValueError(f"Unknown CSV format: {file_path}")
+
 def calculate_offset(db,operation):
 
     if not math.isfinite(db) or db < 0:
@@ -56,13 +80,12 @@ def get_measurement_files(input_path):
     if input_path.is_file():
 
         if input_path.suffix.lowwer not in supported_extensions: raise ValueError(f"Unsupported file format")
-
+        print(f"Files found in dir: {[input_path]}")
         return [input_path]
 
     elif input_path.is_dir():
 
-        files = [file for file in input_path.iterdir() if file.is_file() and file.suffix.lower in supported_extensions and not file.name.startswith("~$")]
-
+        files = [file for file in input_path.iterdir() if file.is_file() and file.suffix.lower() in supported_extensions and not file.name.startswith("~$")]
         return sorted(files)
 
     else: raise FileNotFoundError(f"Input path does not exist: {input_path}")
@@ -164,6 +187,68 @@ def get_sv303_acoustic_columns(headers):
     return acoustic_columns
 
 
+def get_raspberry_acoustic_columns(headers):
+
+    acoustic_column = []
+
+    global_columns = {"LA","LC","LZ","LAmax","LAmin"}
+
+    for index,header in enumerate(headers):
+
+        column_name = header.strip()
+
+        if (column_name in global_columns or re.fullmatch(r"\d+(?:\.\d+)?Hz",column_name)): acoustic_column.append(index)
+
+    if not acoustic_column: raise ValueError(f"No Raspberry acoustic columns found")
+
+    return acoustic_column
+
+def correct_raspberry(file_path,offset,output_path):
+
+    if file_path.resolve() == output_path.resolve(): raise ValueError(f"Cannot overwrite original file")
+    if output_path.exists(): raise FileExistsError(output_path)
+
+    corrected_values = 0
+    created = False
+
+    try:
+
+        with open(file_path,mode="r",encoding="utf-8-sig",newline="") as input_file:
+
+            reader = csv.reader(input_file)
+            headers  =  next(reader)
+
+            acoustic_columns = get_raspberry_acoustic_columns(headers)
+
+            with(open(output_path,mode="x",encoding="utf-8",newline="")) as output_file:
+
+                created = True
+                writer = csv.writer(output_file)
+
+                writer.writerow(headers)
+
+                for row in reader: 
+                    if len(row) != len(headers): raise ValueError(f"Incomplete Raspberry measurement row")
+
+                    for column_index in acoustic_columns:
+
+                        original_value = row[column_index]
+                        corrected_value = correct_acoustic_value(original_value,offset)
+
+                        if isinstance(corrected_value,(int,float)) and offset != 0:
+                            row[column_index] = format(corrected_value,".12g")
+                            corrected_values +=1
+
+                    writer.writerow(row)
+
+        if corrected_values == 0 and offset != 0: raise ValueError(f"No Raspberry acoustic values corrected")
+
+        return corrected_values
+    except Exception:
+
+        if created: output_path.unlink()
+        raise
+                        
 def correct_sv307(file_path,offset,output_path):
 
     if file_path.resolve() == output_path.resolve(): raise ValueError(f"Cannot overwrite original file")
@@ -217,6 +302,36 @@ def correct_sv307(file_path,offset,output_path):
             corrected_lines.append(line)
             continue
 
+        if (len(fields) <= datetime_index or not is_valid_datetime(fields[datetime_index])):
+            corrected_lines.append(line)
+            continue
+
+        if len(fields) <= max(acoustic_columns): raise ValueError(f"Incomplete SV307 measurement row")
+
+        for column_index in acoustic_columns: 
+            original_value = fields[column_index]
+            corrected_value = correct_acoustic_value(original_value,offset)
+
+            if isinstance(corrected_value,(int,float)):
+
+                formatted_value = format(corrected_value,".12g")
+
+                if "," in original_value: formatted_value = formatted_value.replace(".",",")
+                if formatted_value != original_value:
+                    fields[column_index] = formatted_value
+                    corrected_values += 1
+
+        corrected_line = ";".join(fields) + line_ending
+        corrected_lines.append(corrected_line)
+
+
+    if acoustic_columns is None or (corrected_values == 0 and offset != 0): raise ValueError(f"No SV307 acoustic values corrected")
+
+    with open(output_path,mode="w",encoding="utf-8",errors='surrogateescape',newline="") as output_file:
+        output_file.writelines(corrected_lines)
+
+    return corrected_values
+
 def main():
 
     args = parse_arguments()
@@ -225,24 +340,31 @@ def main():
     files = get_measurement_files(args.input)
     
     output_folder = args.output or (args.input if args.input.is_dir() else args.input.parent) / f"corregidos_{offset:+g}dB"
-    output_folder.mkdir(parents=True,exists_ok=True)
+    output_folder.mkdir(parents=True,exist_ok=True)
 
-
+    print(f"Folder: {args.input}")
     print(f"Offset: {offset:+g} dB")
     print(f"Files found: {len(files)}")
 
     for file in files:
+        
         print(f"File: {file.name}")
 
-        if file.suffix.lower() == '.xlsx':
+        output_path = output_folder / file.name
+        extension = file.suffix.lower()
 
-            output_path = output_folder / file.name
+        if extension == '.xlsx': corrected_values = correct_lx(file,offset,output_path)
+        elif extension == '.csv': 
+            csv_type = detect_csv_type(file)
 
-            corrected_values = correct_lx(file,offset,output_path)
-
-            print(f"Processed: {file.name}")
-            print(f"Corrected values: {corrected_values}")
-            print(f"Saved to: {output_path}")
+            if csv_type == 'raspberrry': corrected_values = correct_raspberry(file,offset,output_path)
+            if csv_type == 'sv307': corrected_values = correct_sv307(file,offset,output_path)
+            
+        else: continue
+        
+        print(f"Processed: {file.name}")
+        print(f"Corrected values: {corrected_values}")
+        print(f"Saved to: {output_path}")
 
 
 if __name__ == "__main__":

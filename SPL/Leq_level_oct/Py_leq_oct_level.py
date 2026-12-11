@@ -73,7 +73,7 @@ class LeqLevelOctave:
             #----------------------------
             # CALCULATE 1/3 OCTAVE LEVELS
             #----------------------------
-            levels, freqs =third_octave_filter(frame, self.fs, order=6, limits=[12, 20000], show=0, sigbands=0)
+            levels, freqs =third_octave_filter(frame, self.fs, order=6, limits=[12, 20000], show=0, sigbands=0,calibration_coeff=self.C)
             # levels = [round(level, 2) for level in levels]
 
             if freq_labels is None:

@@ -72,7 +72,7 @@ def parseval(x_dft):
         float: The Sound Pressure Level (SPL), in decibels, of the given frame of audio data.  
     """
     n = len(x_dft)
-    po = 0.000002
+    po = 0.00002
     x_mag = np.abs(x_dft)
     lp = 10*np.log10(np.sum(x_mag**2) / ((po**2)*(n**2)))
     return lp

@@ -23,14 +23,14 @@ def parse_arguments():
 
 def calculate_offset(hours,minutes,seconds,operation):
 
-    if any(value < 0 for value in (hours,minutes,seconds)):
+    if any(value < 0 for value in (hours,minutes,seconds)): raise ValueError(f"Offset components must be non-negative")
 
-        offset = timedelta(hours=hours,minutes=minutes,seconds=seconds)
+    offset = timedelta(hours=hours,minutes=minutes,seconds=seconds)
 
-        if operation == 'add': return offset
-        elif operation == 'substract': return -offset
+    if operation == 'add': return offset
+    elif operation == 'substract': return -offset
 
-        raise ValueError(f"Unknown operation: {operation}")
+    raise ValueError(f"Unknown operation: {operation}")
 
 def get_measurement_files(input_path):
 
@@ -60,7 +60,7 @@ def detect_csv_type(file_path):
 
         raspberry_columns = {"LA","LC","LZ","LAmax","LAmin","Timestamp","Filename","Unixtimestamp","id_micro"}
 
-        if raspberry_columns.issubset(headers): return "raspberrry"
+        if raspberry_columns.issubset(headers): return "raspberry"
 
         input_file.seek(0)
 
@@ -79,7 +79,7 @@ def correct_datetime_value(value,offset,date_format):
         original_datetime = datetime.strptime(value,date_format)
         corrected_datetime = original_datetime + offset
 
-        return corrected_datetime.stftime(date_format)
+        return corrected_datetime.strftime(date_format)
 
     raise TypeError(f"Unsupported datetime value: {value}")
 
@@ -312,7 +312,7 @@ def correct_raspberry(file_path,offset,output_path):
                 writer = csv.writer(output_file)
                 writer.writerow(headers)
 
-                for row in headers:
+                for row in reader:
 
                     if len(row) != len(headers): raise ValueError(f"Incomplete Raspberry measurement row: {reader.line_num}" )
 
@@ -368,7 +368,7 @@ def main():
             csv_type = detect_csv_type(file)
 
             if csv_type == "raspberry": corrected_rows = correct_raspberry(file,offset,output_path)
-            if csv_type == "sv307": corrected_rows = correct_sv307(file,offset,output_path)
+            elif csv_type == "sv307": corrected_rows = correct_sv307(file,offset,output_path)
             else: raise ValueError(f"Unknown CSV type: {csv_type}")
 
         else:

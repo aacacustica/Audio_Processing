@@ -57,7 +57,7 @@ def get_edge_frequencies(idx_low=-16,idx_high=12):
 def parseval(x_dft):
     """Returns SPL level from a complex Spectrum"""
     n = len(x_dft)
-    po = 0.000002
+    po = 0.00002
     x_mag = np.abs(x_dft)
     lp = 10*np.log10(np.sum(x_mag**2) / ((po**2)*(n**2)))
     return lp
@@ -85,7 +85,7 @@ def db_level(x, T, C):
     :param C: Calibration constant
     :return: Sound pressure level
     """
-    po = 0.000002
+    po = 0.00002
     level = 10 * np.log10(np.nansum((x / po) ** 2) / T) + C
     return level
 
@@ -97,7 +97,7 @@ def get_db_level(x, C):
     :param C: Calibration constant
     :return: Sound pressure level
     """
-    pref = 0.000002
+    pref = 0.00002
     level = 10*np.log10(np.mean(x**2)/pref**2) + C
     return level
 
@@ -112,7 +112,7 @@ def get_calibration_constant(x,db_value,T):
     :param T: Time constant
     :return: Calibration constant C
     """
-    po = 0.000002
+    po = 0.00002
     level = 10 * np.log10(np.nansum((x / po) ** 2) / T)
     C = db_value - level
     return C

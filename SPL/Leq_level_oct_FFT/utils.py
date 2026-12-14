@@ -143,7 +143,7 @@ def get_calibration_constant(x, db_value, T):
     Returns:
         float: The calibration constant 'C' that, when added to the calculated SPL of any signal, adjusts it to the calibrated level.
     """
-    po = 0.000002
+    po = 0.00002
     level = 10 * np.log10(np.nansum((x / po) ** 2) / T)
     C = db_value - level    
     return C

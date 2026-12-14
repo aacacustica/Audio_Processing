@@ -75,7 +75,7 @@ def parseval(x_dft):
         float: The Sound Pressure Level (SPL), in decibels, of the given frame of audio data.  
     """
     n = len(x_dft)
-    po = 0.000002
+    po = 0.00002
     x_mag = np.abs(x_dft)
     lp = 10*np.log10(np.sum(x_mag**2) / ((po**2)*(n**2)))
     return lp
@@ -115,7 +115,7 @@ def db_level(x, T, C):
     Returns:
         float: The Sound Pressure Level (SPL) of the given audio signal in decibels.
     """
-    po = 0.000002    
+    po = 0.00002    
     level = 10 * np.log10(np.nansum((x / po) ** 2) / T) + C
     return level
 
@@ -146,7 +146,7 @@ def get_calibration_constant(x, db_value, T):
     Returns:
         float: The calibration constant 'C' that, when added to the calculated SPL of any signal, adjusts it to the calibrated level.
     """
-    po = 0.000002
+    po = 0.00002
     level = 10 * np.log10(np.nansum((x / po) ** 2) / T)
     C = db_value - level    
     return C

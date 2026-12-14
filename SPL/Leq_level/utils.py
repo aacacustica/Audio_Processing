@@ -114,7 +114,7 @@ def db_level(x, T, C):
     Returns:
         float: The Sound Pressure Level (SPL) of the given audio signal in decibels.
     """
-    po = 0.000002    
+    po = 0.00002    
     level = 10 * np.log10(np.nansum((x / po) ** 2) / T) + C
     return level
 
@@ -130,7 +130,7 @@ def get_db_level(x, C):
         numpy.ndarray or float: The Sound Pressure Level (SPL) of the given audio signal in decibels. If the input 'x' is a multi-dimensional array, then an array of SPL values is returned, otherwise a single float value is returned.
 
     """
-    pref = 0.000002
+    pref = 0.00002
     level = 10 * np.log10(np.mean(x ** 2) / pref ** 2) + C
     return level
 

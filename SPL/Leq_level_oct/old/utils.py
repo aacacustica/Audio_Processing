@@ -57,7 +57,7 @@ def get_edge_frequencies(idx_low=-16, idx_high=12):
 # [3]
 def parseval(x_dft):
     n = len(x_dft)
-    po = 0.000002
+    po = 0.00002
     x_mag = np.abs(x_dft)
     lp = 10*np.log10(np.sum(x_mag**2) / ((po**2)*(n**2)))
     return lp
@@ -77,19 +77,19 @@ def third_octave_dft(frame, f_lower, f_upper, fs, C):
 
 # [5]
 def db_level(x, T, C):
-    po = 0.000002    
+    po = 0.00002    
     level = 10 * np.log10(np.nansum((x / po) ** 2) / T) + C
     return level
 
 # [6]
 def get_db_level(x, C):
-    pref = 0.000002
+    pref = 0.00002
     level = 10 * np.log10(np.mean(x ** 2) / pref ** 2) + C
     return level
 
 # [7]
 def get_calibration_constant(x, db_value, T):
-    po = 0.000002
+    po = 0.00002
     level = 10 * np.log10(np.nansum((x / po) ** 2) / T)
     C = db_value - level    
     return C

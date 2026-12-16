@@ -231,15 +231,7 @@ def main():
                     f"Device={device_id}, C={C} dB"
                 )
 
-                file_info = {
-                "filename": audio_file,
-                "device_id": device_id,
-                "calibration_constant_C_dB": float(C),
-                "calibration_source": calibration_source,
-                "sample_rate_hz": int(metadata.streaminfo.sample_rate),
-                "processing_status": "started"
-}
-
+                
                 calculator = LeqLevelOctave(
                     fs_filterbanks,
                     C,
@@ -249,7 +241,7 @@ def main():
                 # Registrar la información del archivo
                 file_info = {
                     "filename": audio_file,
-                    "input_folder": os.path.abspath(subfolder),
+                    "input_folder": os.path.abspath(subfolder),                    
                     "device_id": device_id,
                     "calibration_constant_C_dB": float(C),
                     "calibration_source": (
@@ -258,7 +250,8 @@ def main():
                         else "default_value"
                     ),
                     "sample_rate_hz": int(metadata.streaminfo.sample_rate),
-                    "processing_status": "started"
+                    "processing_status": "started",
+                    "code_version": str(stable_version)
                 }
                 logging.info(f"Processing file: {audio_file} with calibration constant: {C} and sample rate: {fs_filterbanks} Hz")
                 
@@ -346,7 +339,7 @@ def main():
             # SAVE PROCESSING CONFIGURATION
             # --------------------------------
 
-            config_filename = f'leq_oct_{subfolder_name}_{stable_version}_config.json'
+            config_filename = f'leq_oct_{subfolder_name}_config.json'
             config_path = os.path.join(output_folder, config_filename)
 
             window_size = int(fs_filterbanks)
